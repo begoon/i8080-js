@@ -607,7 +607,7 @@ function I8080(memory, io) {
       }
 
       case 0x76:            /* hlt */
-          cpu_cycles = 4;
+          cpu_cycles = 7;
           this.pc = (this.pc - 1) & 0xffff;
           break;
 
@@ -749,7 +749,7 @@ function I8080(memory, io) {
       case 0xE1:            /* pop h */
       case 0xF1: {          /* pop psw */
           const r = (opcode & 0x30) >> 3;
-          cpu_cycles = 11;
+          cpu_cycles = 10;
           const w16 = this.pop();
           if (r != 6) {
             this.set_rp(r, w16);
