@@ -7,6 +7,17 @@ kind=${1:-bench} # or "smoke" for a quick check without 8080EX1.COM
 RUNS=${RUNS:-3}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 
+# Neither `date +%N` nor lscpu can be relied on in macOS.
+now_ms() { perl -MTime::HiRes=time -e 'printf "%d", time * 1000'; }
+
+cpu_model() {
+  if [ "$(uname)" = Darwin ]; then
+    sysctl -n machdep.cpu.brand_string
+  else
+    lscpu | sed -n 's/^Model name: *//p'
+  fi
+}
+
 emit() { echo "$1" | tee -a "$summary"; }
 
 # bench <name> <version> <runs> <success pattern> <command...>
@@ -15,12 +26,12 @@ bench() {
   shift 4
   local times=() start end
   for ((i = 0; i < runs; i++)); do
-    start=$(date +%s%N)
+    start=$(now_ms)
     "$@" > bench.log 2>&1 || { tail -50 bench.log; echo "$name failed"; exit 1; }
-    end=$(date +%s%N)
+    end=$(now_ms)
     grep -qF "$pattern" bench.log ||
       { tail -50 bench.log; echo "$name: no '$pattern' in output"; exit 1; }
-    times+=($(((end - start) / 1000000)))
+    times+=($((end - start)))
   done
   local median
   median=$(printf '%s\n' "${times[@]}" | sort -n | sed -n "$(((runs + 1) / 2))p")
@@ -36,7 +47,7 @@ v8_version=$(jsvu_version v8)
 jsc_version=$(jsvu_version javascriptcore)
 js_version=$(jsvu_version spidermonkey)
 
-emit "CPU: $(lscpu | sed -n 's/^Model name: *//p')"
+emit "CPU: $(cpu_model)"
 emit ""
 emit "Runtime | Version | Median | Runs, ms"
 emit "--------|---------|--------|---------"
