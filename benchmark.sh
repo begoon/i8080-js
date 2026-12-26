@@ -1,8 +1,9 @@
 #!/bin/bash
 # Used by .github/workflows/benchmark.yml, which installs the runtimes and
-# packs bench*.js. Prints a Markdown table with the median of RUNS runs.
+# packs bench*.js and smoke*.js. Prints a Markdown table with the median of RUNS runs.
 set -euo pipefail
 
+kind=${1:-bench} # or "smoke" for a quick check without 8080EX1.COM
 RUNS=${RUNS:-3}
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
 
@@ -28,22 +29,28 @@ bench() {
     $((seconds / 60)) $((seconds % 60)) "${times[*]}")"
 }
 
-jsvu_version() { jq -r ".$1" "$HOME/.jsvu/status.json"; }
+jsvu_version() { jq -er ".$1" "$HOME/.jsvu/status.json"; }
+
+# Assigned separately, so that a missing runtime stops the script.
+v8_version=$(jsvu_version v8)
+jsc_version=$(jsvu_version javascriptcore)
+js_version=$(jsvu_version spidermonkey)
 
 emit "CPU: $(lscpu | sed -n 's/^Model name: *//p')"
 emit ""
 emit "Runtime | Version | Median | Runs, ms"
 emit "--------|---------|--------|---------"
 
-ok='TEST 8080EX1.COM succeed'
+if [ "$kind" = bench ]; then last=8080EX1.COM; else last=8080PRE.COM; fi
+ok="TEST $last succeed"
 
 bench i8080-core "$(git -C "$RUNNER_TEMP/i8080-core" rev-parse --short HEAD)" \
   "$RUNS" 'Tests complete' make -s -C "$RUNNER_TEMP/i8080-core" run
-bench node "$(node --version)" "$RUNS" "$ok" node bench.js
-bench v8 "$(jsvu_version v8)" "$RUNS" "$ok" v8 bench.js
-bench deno "$(deno --version | awk 'NR == 1 { print $2 }')" "$RUNS" "$ok" deno run bench.js
-bench bun "$(bun --version)" "$RUNS" "$ok" bun bench.js
-bench jsc "$(jsvu_version javascriptcore)" "$RUNS" "$ok" javascriptcore bench-jsc.js
-bench js "$(jsvu_version spidermonkey)" "$RUNS" "$ok" spidermonkey bench.js
+bench node "$(node --version)" "$RUNS" "$ok" node "$kind.js"
+bench v8 "$v8_version" "$RUNS" "$ok" v8 "$kind.js"
+bench deno "$(deno --version | awk 'NR == 1 { print $2 }')" "$RUNS" "$ok" deno run "$kind.js"
+bench bun "$(bun --version)" "$RUNS" "$ok" bun "$kind.js"
+bench jsc "$jsc_version" "$RUNS" "$ok" javascriptcore "$kind-jsc.js"
+bench js "$js_version" "$RUNS" "$ok" spidermonkey "$kind.js"
 # About an hour per run.
-bench qjs "$QJS_VERSION" 1 "$ok" "$QJS" --std bench-qjs.js
+bench qjs "$QJS_VERSION" 1 "$ok" "$QJS" --std "$kind-qjs.js"

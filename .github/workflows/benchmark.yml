@@ -24,6 +24,21 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+
+      # jsvu 3.0.6 silently exits in the middle of extraction on Node 26, so
+      # it runs on Node 20, before the latest Node is installed.
+      - uses: actions/setup-node@v6
+        with: { node-version: '20' }
+      - name: Install V8, JavaScriptCore and SpiderMonkey via jsvu
+        run: |
+          npm install -g jsvu
+          jsvu --engines=v8,javascriptcore,spidermonkey --os=linux64
+          echo "$HOME/.jsvu/bin" >> "$GITHUB_PATH"
+
       # The first entry of the Node release index can be a pre-release.
       - name: Find the latest Node release
         id: node
@@ -33,16 +48,6 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v6
         with: { node-version: '${{ steps.node.outputs.version }}' }
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: latest }
-      - uses: denoland/setup-deno@v2
-        with: { deno-version: v2.x }
-
-      - name: Install V8, JavaScriptCore and SpiderMonkey via jsvu
-        run: |
-          npm install -g jsvu
-          jsvu --engines=v8,javascriptcore,spidermonkey --os=linux64
-          echo "$HOME/.jsvu/bin" >> "$GITHUB_PATH"
 
       # jsvu installs the quickjs-ng fork, the table is for the original.
       - name: Build QuickJS
@@ -62,11 +67,18 @@ jobs:
           git clone --depth 1 https://github.com/begoon/i8080-core "$RUNNER_TEMP/i8080-core"
           make -C "$RUNNER_TEMP/i8080-core" build
 
+      # smoke*.js are the same without the long 8080EX1.COM.
       - name: Pack the tests
         run: |
-          make pack EX1=_ex1 && mv all.js bench.js
-          make pack EX1=_ex1 EXTRA=console.js && mv all.js bench-jsc.js
-          make pack EX1=_ex1 EXTRA=process.js && mv all.js bench-qjs.js
+          for kind in smoke bench; do
+            if [ $kind = bench ]; then ex1=_ex1; else ex1=; fi
+            make pack EX1=$ex1 && mv all.js $kind.js
+            make pack EX1=$ex1 EXTRA=console.js && mv all.js $kind-jsc.js
+            make pack EX1=$ex1 EXTRA=process.js && mv all.js $kind-qjs.js
+          done
+
+      - name: Check that every runtime works
+        run: GITHUB_STEP_SUMMARY=/dev/null RUNS=1 ./benchmark.sh smoke
 
       - name: Benchmark
         run: ./benchmark.sh
