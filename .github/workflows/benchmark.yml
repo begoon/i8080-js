@@ -1,0 +1,72 @@
+name: benchmark
+
+# Times the full test set (TEST.COM, CPUTEST.COM, 8080PRE.COM, 8080EX1.COM)
+# on the latest release of every runtime, for the table in README.md.
+#
+# Everything runs sequentially in one job, so that all the timings come from
+# the same machine: hosted runners differ in CPU model from job to job.
+#
+# Run it manually, or push to a bench/** branch.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'bench/**' ]
+    paths-ignore: [ '**.md' ]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v6
+
+      # The first entry of the Node release index can be a pre-release.
+      - name: Find the latest Node release
+        id: node
+        run: |
+          version=$(curl -fsSL https://nodejs.org/dist/index.json |
+            jq -r '[.[].version | select(test("^v[0-9.]+$"))][0]')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v6
+        with: { node-version: '${{ steps.node.outputs.version }}' }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: latest }
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+
+      - name: Install V8, JavaScriptCore and SpiderMonkey via jsvu
+        run: |
+          npm install -g jsvu
+          jsvu --engines=v8,javascriptcore,spidermonkey --os=linux64
+          echo "$HOME/.jsvu/bin" >> "$GITHUB_PATH"
+
+      # jsvu installs the quickjs-ng fork, the table is for the original.
+      - name: Build QuickJS
+        run: |
+          mkdir "$RUNNER_TEMP/quickjs" && cd "$RUNNER_TEMP/quickjs"
+          version=$(curl -fsSL https://bellard.org/quickjs/ |
+            grep -oE 'quickjs-[0-9]{4}-[0-9]{2}-[0-9]{2}\.tar\.xz' |
+            sort -r | head -1 | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          curl -fsSL "https://bellard.org/quickjs/quickjs-$version.tar.xz" |
+            tar xJ --strip-components=1
+          make -j"$(nproc)" qjs
+          echo "QJS=$PWD/qjs" >> "$GITHUB_ENV"
+          echo "QJS_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Build i8080-core
+        run: |
+          git clone --depth 1 https://github.com/begoon/i8080-core "$RUNNER_TEMP/i8080-core"
+          make -C "$RUNNER_TEMP/i8080-core" build
+
+      - name: Pack the tests
+        run: |
+          make pack EX1=_ex1 && mv all.js bench.js
+          make pack EX1=_ex1 EXTRA=console.js && mv all.js bench-jsc.js
+          make pack EX1=_ex1 EXTRA=process.js && mv all.js bench-qjs.js
+
+      - name: Benchmark
+        run: ./benchmark.sh
