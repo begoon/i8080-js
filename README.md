@@ -122,28 +122,35 @@ Benchmark
 Time (min:sec) to run all 4 tests (TEST.COM, CPUTEST.COM, 8080PRE.COM,
 8080EX1.COM), measured in December 2026 on:
 
-- CI: GitHub-hosted `ubuntu-latest` runner, AMD EPYC 7763
-- i7-10700: HP Z2 Mini G5, Intel Core i7-10700, Ubuntu 26.04
-- M5: MacBook Pro, Apple M5, macOS 27.2
+- AMD EPYC 7763, x86-64, Linux
+- Intel Core i7-10700, x86-64, Linux
+- Apple M5, arm64, macOS
 
-Implementation | Language   | JavaScript engine | Version    | CI     | i7-10700 | M5
----------------|------------|-------------------|------------|--------|----------|------
-[i8080-core][] | ANSI-C     | -                 | 6d197e6    | 0:10   | 0:05     | 0:06
-i8080-js       | JavaScript | [node][]          | 26.15.1    | 1:31   | 1:22     | 0:47
-i8080-js       | JavaScript | [v8][]            | 16.2.85    | 1:18   | 1:10     | 0:39
-i8080-js       | JavaScript | [deno][]          | 2.9.10     | 1:26   | 1:16     | 0:45
-i8080-js       | JavaScript | [bun][]           | 1.5.0      | 1:24   | 1:24     | 0:32
-i8080-js       | JavaScript | [jsc][]           | 331605 (*) | 1:23   | 1:24     | 0:31
-i8080-js       | JavaScript | [js][]            | 163.0b7    | 3:34   | 2:53     | 1:22
-i8080-js       | JavaScript | [qjs][]           | 2026-06-04 | 102:45 | 62:23    | 31:55
+![Benchmark chart](benchmark.svg)
 
-(*) On M5 it is the `jsc` supplied with macOS, version 22625.2.8.11.9.
+Implementation | Language   | JavaScript engine | Version    | AMD EPYC 7763 | Intel Core i7-10700 | Apple M5
+---------------|------------|-------------------|------------|---------------|---------------------|---------
+[i8080-core][] | ANSI-C     | -                 | 6d197e6    | 0:10          | 0:05                | 0:06
+i8080-js       | JavaScript | [node][]          | 26.15.1    | 1:31          | 1:22                | 0:47
+i8080-js       | JavaScript | [v8][]            | 16.2.85    | 1:18          | 1:10                | 0:39
+i8080-js       | JavaScript | [deno][]          | 2.9.10     | 1:26          | 1:16                | 0:45
+i8080-js       | JavaScript | [bun][]           | 1.5.0      | 1:24          | 1:24                | 0:32
+i8080-js       | JavaScript | [jsc][]           | 331605 (*) | 1:23          | 1:24                | 0:31
+i8080-js       | JavaScript | [js][]            | 163.0b7    | 3:34          | 2:53                | 1:22
+i8080-js       | JavaScript | [qjs][]           | 2026-06-04 | 102:45        | 62:23               | 31:55
+
+(*) On Apple M5 it is the `jsc` supplied with macOS, version 22625.2.8.11.9.
 
 The time is the median of 3 runs, except for `qjs`, which ran once.
 
 The [benchmark](.github/workflows/benchmark.yml) workflow installs the latest
-versions and runs the benchmark in CI. It is started manually or by a push to
-a `bench/**` branch. The CPU of the hosted runner may differ from run to run.
+versions and runs the benchmark in CI. It takes about two hours and only runs
+when started manually, from the Actions tab or with the command below. The CPU
+of the hosted runner may differ from run to run.
+
+    gh workflow run benchmark.yml
+
+The chart is drawn from the table by `node benchmark_chart.js`.
 
 [node]: https://nodejs.org/
 [v8]: https://v8.dev/
@@ -157,7 +164,7 @@ a `bench/**` branch. The CPU of the hosted runner may differ from run to run.
 the three on every machine.
 
 `bun` and `jsc` are similar because they are both based on JavaScriptCore. They
-are the fastest on M5, but not on x86-64, where `v8` is ahead.
+are the fastest on Apple M5, but not on x86-64, where `v8` is ahead.
 
 `js` (SpiderMonkey) is on its own, about twice as slow as the others.
 
