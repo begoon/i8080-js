@@ -6,13 +6,11 @@ name: benchmark
 # Everything runs sequentially in one job, so that all the timings come from
 # the same machine: hosted runners differ in CPU model from job to job.
 #
-# Run it manually, or push to a bench/** branch.
+# It takes about two hours, so it only runs when started manually:
+#   gh workflow run benchmark.yml
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ 'bench/**' ]
-    paths-ignore: [ '**.md' ]
 
 permissions:
   contents: read
