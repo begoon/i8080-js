@@ -16,11 +16,11 @@ if (headerIndex < 0) throw new Error('No benchmark table in README.md');
 const cells = (line) => line.split('|').map((cell) => cell.trim());
 const plain = (cell) => cell.replace(/[[\]]/g, '');
 
-const machines = cells(lines[headerIndex]).slice(4);
+const machines = cells(lines[headerIndex]).slice(3);
 const rows = [];
 for (let i = headerIndex + 2; lines[i].includes('|'); i++) {
-  const [implementation, language, engine, , ...times] = cells(lines[i]);
-  const name = engine === '-' ? `${plain(implementation)} (${language})` : plain(engine);
+  const [implementation, engine, , ...times] = cells(lines[i]);
+  const name = engine === '-' ? plain(implementation) : plain(engine);
   if (SKIP.includes(name)) continue;
   const seconds = times.map((time) => {
     const [min, sec] = time.split(':').map(Number);
